@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BTC Daily Settlement</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a0a0a; --surface: #111; --border: #222;
+    --orange: #f7931a; --glow: rgba(247,147,26,0.18);
+    --text: #eee; --muted: #555; --green: #22c55e;
+  }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 40px 20px; gap: 20px;
+  }
+  body::before {
+    content: ''; position: fixed; top: -10%; left: 50%;
+    transform: translateX(-50%); width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(247,147,26,0.07) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hdr {
+    width: 100%; max-width: 620px; display: flex;
+    align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); padding-bottom: 18px;
+  }
+  .hdr-left { display: flex; align-items: center; gap: 12px; }
+  .btc-ball {
+    width: 40px; height: 40px; background: var(--orange);
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-weight: 800; font-size: 20px;
+    color: #000; box-shadow: 0 0 24px var(--glow); flex-shrink: 0;
+  }
+  .hdr-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 20px; color: #fff; }
+  .hdr-sub { font-size: 9px; color: var(--muted); letter-spacing: 2.5px; text-transform: uppercase; margin-top: 3px; }
+  .hdr-date { font-size: 10px; color: var(--muted); letter-spacing: 1px; text-align: right; line-height: 1.7; }
+
+  .tweet-card {
+    width: 100%; max-width: 620px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 14px; padding: 32px 36px;
+    position: relative; overflow: hidden;
+  }
+  .tweet-card::after {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, var(--orange), transparent);
+    border-radius: 14px 14px 0 0;
+  }
+  .tweet-line { font-size: 20px; line-height: 1.7; color: var(--text); }
+  .tweet-line + .tweet-line { margin-top: 20px; }
+  .num { color: var(--orange); font-weight: 700; }
+  .loading-state { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 14px; min-height: 80px; }
+  .spin {
+    width: 20px; height: 20px; border: 2px solid var(--border);
+    border-top-color: var(--orange); border-radius: 50%;
+    animation: spin 0.75s linear infinite; flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .stats-row {
+    width: 100%; max-width: 620px;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  }
+  .stat-box { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 16px 18px; }
+  .stat-label { font-size: 8px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 7px; }
+  .stat-val { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 16px; color: #fff; }
+
+  .context-bar {
+    width: 100%; max-width: 620px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 9px; padding: 16px 20px;
+    display: none; flex-direction: column; gap: 10px;
+  }
+  .bar-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  .bar-track { height: 6px; background: var(--border); border-radius: 3px; position: relative; overflow: hidden; }
+  .bar-btc { position: absolute; top: 0; left: 0; height: 100%; background: var(--orange); border-radius: 3px; transition: width 1s ease; }
+  .bar-visa { position: absolute; top: 0; left: 0; height: 100%; background: #4fa3e0; border-radius: 3px; transition: width 1s ease; opacity: 0.55; }
+  .bar-legend { display: flex; gap: 18px; font-size: 10px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 5px; vertical-align: middle; }
+
+  .foot {
+    width: 100%; max-width: 620px; display: flex;
+    align-items: center; justify-content: space-between;
+  }
+  .refresh-btn {
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text); font-family: 'Space Mono', monospace;
+    font-size: 11px; padding: 10px 22px; border-radius: 6px;
+    cursor: pointer; letter-spacing: 1px; transition: all 0.2s;
+  }
+  .refresh-btn:hover { border-color: var(--orange); color: var(--orange); }
+  .refresh-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .timestamp { font-size: 10px; color: var(--muted); letter-spacing: 1px; }
+
+  @media (max-width: 500px) {
+    .tweet-line { font-size: 16px; }
+    .stats-row { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-left">
+    <div class="btc-ball">₿</div>
+    <div>
+      <div class="hdr-title">BTC Daily Settlement</div>
+      <div class="hdr-sub">On-Chain Activity · 24h</div>
+    </div>
+  </div>
+  <div class="hdr-date" id="hdrDate">—</div>
+</div>
+
+<div class="tweet-card" id="tweetCard">
+  <div class="loading-state"><div class="spin"></div><span>Fetching on-chain data...</span></div>
+</div>
+
+<div class="stats-row">
+  <div class="stat-box"><div class="stat-label">BTC Moved</div><div class="stat-val" id="sBTC">—</div></div>
+  <div class="stat-box"><div class="stat-label">USD Value</div><div class="stat-val" id="sUSD">—</div></div>
+  <div class="stat-box"><div class="stat-label">Transactions</div><div class="stat-val" id="sTX">—</div></div>
+</div>
+
+<div class="context-bar" id="ctxBar">
+  <div class="bar-labels">
+    <span>Settlement volume comparison (24h)</span>
+    <span id="ctxCaption">—</span>
+  </div>
+  <div style="position:relative; height:6px;">
+    <div class="bar-track" style="position:absolute;width:100%;top:0;left:0;"></div>
+    <div class="bar-visa" id="barVisa" style="width:0%"></div>
+    <div class="bar-btc"  id="barBTC"  style="width:0%"></div>
+  </div>
+  <div class="bar-legend">
+    <span><span class="dot" style="background:var(--orange)"></span>BTC <span id="legBTC">—</span></span>
+    <span><span class="dot" style="background:#4fa3e0; opacity:0.8"></span>Visa ~$41B/day</span>
+  </div>
+</div>
+
+<div class="foot">
+  <button class="refresh-btn" id="refreshBtn" onclick="run()">↻ Refresh</button>
+  <div class="timestamp" id="ts">Not yet loaded</div>
+</div>
+
+<script>
+  const VISA_B = 41;
+
+  function fmt(n, dec=0) {
+    return new Intl.NumberFormat('en-US', {maximumFractionDigits:dec, minimumFractionDigits:dec}).format(n);
+  }
+
+  async function fetchStats() {
+    // blockchain.info/stats provides: estimated_btc_sent (satoshis), n_tx, n_blocks_total (not useful), etc.
+    // We use CORS-friendly proxy via allorigins
+    const statsUrl = 'https://blockchain.info/stats?format=json';
+    const priceUrl = 'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd';
+
+    const [statsResp, priceResp] = await Promise.all([
+      fetch(statsUrl),
+      fetch(priceUrl)
+    ]);
+
+    if (!statsResp.ok) throw new Error('blockchain.info stats failed: ' + statsResp.status);
+    if (!priceResp.ok) throw new Error('Price API failed: ' + priceResp.status);
+
+    const stats = await statsResp.json();
+    const price = (await priceResp.json()).bitcoin.usd;
+
+    const btcMoved = stats.estimated_btc_sent / 1e8;
+    const usdMovedB = (btcMoved * price) / 1e9;
+    const txCount = stats.n_tx;
+    // blockchain.info n_blocks_mined is blocks in last 24h
+    const blocks = stats.n_blocks_mined || 144;
+
+    return { btcMoved, usdMovedB, txCount, blocks, price };
+  }
+
+  async function run() {
+    const btn = document.getElementById('refreshBtn');
+    btn.disabled = true;
+
+    const now = new Date();
+    document.getElementById('hdrDate').innerHTML =
+      now.toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric', year:'numeric'}) +
+      '<br>' + now.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit'});
+
+    document.getElementById('tweetCard').innerHTML =
+      '<div class="loading-state"><div class="spin"></div><span>Fetching on-chain data...</span></div>';
+    document.getElementById('ctxBar').style.display = 'none';
+
+    try {
+      const d = await fetchStats();
+
+      // Stat boxes
+      document.getElementById('sBTC').textContent = fmt(Math.round(d.btcMoved)) + ' BTC';
+      document.getElementById('sUSD').textContent = '$' + d.usdMovedB.toFixed(1) + 'B';
+      document.getElementById('sTX').textContent  = fmt(d.txCount);
+
+      // Tweet card
+      document.getElementById('tweetCard').innerHTML = `
+        <div class="tweet-line">Sure, bitcoin is dead.</div>
+        <div class="tweet-line">
+          Over <span class="num">${fmt(Math.round(d.btcMoved))}</span> BTC
+          (~<span class="num">$${d.usdMovedB.toFixed(1)} billion</span>) moved
+          across <span class="num">${fmt(d.txCount)}</span> transactions
+          in <span class="num">${d.blocks}</span> blocks, settled in 24 hours.
+        </div>
+        <div class="tweet-line">
+          For context, Visa processes ~<span class="num">$41B/day</span>.
+        </div>`;
+
+      // Context bar
+      const maxB = Math.max(d.usdMovedB, VISA_B) * 1.08;
+      document.getElementById('barBTC').style.width  = (d.usdMovedB / maxB * 100).toFixed(1) + '%';
+      document.getElementById('barVisa').style.width = (VISA_B / maxB * 100).toFixed(1) + '%';
+      document.getElementById('legBTC').textContent  = '$' + d.usdMovedB.toFixed(1) + 'B';
+      const ratio = (d.usdMovedB / VISA_B).toFixed(2);
+      document.getElementById('ctxCaption').textContent = ratio + 'x Visa';
+      document.getElementById('ctxBar').style.display = 'flex';
+
+      document.getElementById('ts').textContent = 'Updated ' + now.toLocaleTimeString();
+
+    } catch(e) {
+      document.getElementById('tweetCard').innerHTML =
+        `<div class="loading-state" style="color:#ef4444; flex-direction:column; align-items:flex-start; gap:8px;">
+          <span>⚠ Could not load data. Try refreshing.</span>
+          <small style="color:var(--muted); font-size:10px">${e.message}</small>
+        </div>`;
+      console.error(e);
+    }
+
+    btn.disabled = false;
+  }
+
+  run();
+</script>
+</body>
+</html>
