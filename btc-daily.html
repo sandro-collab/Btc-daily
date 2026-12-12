@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BTC Daily Settlement</title>
+<meta name="description" content="Live 24-hour Bitcoin on-chain settlement volume, compared with Visa's daily payment volume.">
+<meta name="theme-color" content="#0a0a0a">
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -137,7 +139,7 @@
   </div>
   <div class="bar-legend">
     <span><span class="dot" style="background:var(--orange)"></span>BTC <span id="legBTC">—</span></span>
-    <span><span class="dot" style="background:#4fa3e0; opacity:0.8"></span>Visa ~$41B/day</span>
+    <span><span class="dot" style="background:#4fa3e0; opacity:0.8"></span>Visa ~$<span id="legVisa">41</span>B/day</span>
   </div>
 </div>
 
@@ -147,6 +149,8 @@
 </div>
 
 <script>
+  // Approximate Visa daily payment volume, in billions of USD.
+  // Change it here only: the text, legend and bar all read from this value.
   const VISA_B = 41;
 
   function fmt(n, dec=0) {
@@ -154,8 +158,8 @@
   }
 
   async function fetchStats() {
-    // blockchain.info/stats provides: estimated_btc_sent (satoshis), n_tx, n_blocks_total (not useful), etc.
-    // We use CORS-friendly proxy via allorigins
+    // blockchain.info/stats provides estimated_btc_sent (satoshis), n_tx and n_blocks_mined (last 24h).
+    // Both APIs are called directly from the browser; no proxy is used.
     const statsUrl = 'https://blockchain.info/stats?format=json';
     const priceUrl = 'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd';
 
@@ -210,7 +214,7 @@
           in <span class="num">${d.blocks}</span> blocks, settled in 24 hours.
         </div>
         <div class="tweet-line">
-          For context, Visa processes ~<span class="num">$41B/day</span>.
+          For context, Visa processes ~<span class="num">$${VISA_B}B/day</span>.
         </div>`;
 
       // Context bar
@@ -236,6 +240,7 @@
     btn.disabled = false;
   }
 
+  document.getElementById('legVisa').textContent = VISA_B;
   run();
 </script>
 </body>
